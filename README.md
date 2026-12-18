@@ -8,6 +8,7 @@ GymBuddy lets you log workouts in the cloud, review your history, and find peopl
 
 - **Demo video (walkthrough of the app, the server-side rule, the tests and CI):** [Watch the video](https://wsbdg-my.sharepoint.com/:v:/g/personal/ozodbek_tursunaliyev_student_wsb_edu_pl/IQCO41AxlZgCRIdf1s5pMS3oAcCqKG-36d6Kmtj485pVi1U?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=RUEqqr)
 - **Lab 3 report (PDF):** [docs/report/GymBuddy_Lab3_Report.pdf](docs/report/GymBuddy_Lab3_Report.pdf)
+- **Final presentation (PDF, 13 slides):** [docs/presentation.pdf](docs/presentation.pdf)
 - **How to run the backend and the app:** see [How to run](#how-to-run)
 
 **Name:** Gym + Buddy. "Buddy" is gym slang for a training partner.
