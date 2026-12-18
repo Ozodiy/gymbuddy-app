@@ -2,6 +2,7 @@ package com.ozodbek.gymbuddy
 
 import com.ozodbek.gymbuddy.data.model.Workout
 import com.ozodbek.gymbuddy.domain.WorkoutStats
+import com.ozodbek.gymbuddy.domain.WorkoutStatus
 import com.ozodbek.gymbuddy.domain.WorkoutValidator
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -18,6 +19,17 @@ class WorkoutStatsTest {
         startAt = WorkoutValidator.parseDateTime(start, zone),
         endAt = WorkoutValidator.parseDateTime(end, zone)
     )
+
+    @Test fun rejectedAndCancelledWorkoutsAreNotCounted() {
+        val list = listOf(
+            workout("2026-11-16 08:00", "2026-11-16 09:00").copy(status = WorkoutStatus.CONFIRMED),
+            workout("2026-11-17 08:00", "2026-11-17 09:00").copy(status = WorkoutStatus.REJECTED),
+            workout("2026-11-18 08:00", "2026-11-18 09:00").copy(status = WorkoutStatus.CANCELLED)
+        )
+        val summary = WorkoutStats.summarize(list, now, zone)
+        assertEquals(1, summary.thisWeekCount)
+        assertEquals(60L, summary.thisWeekMinutes)
+    }
 
     @Test fun emptyListGivesZeros() {
         val summary = WorkoutStats.summarize(emptyList(), now, zone)
