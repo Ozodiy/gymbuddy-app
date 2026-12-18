@@ -9,6 +9,7 @@ from reportlab.platypus import Paragraph, Table, TableStyle
 HERE = os.path.dirname(os.path.abspath(__file__))
 SH = os.path.join(HERE, "..", "screenshots", "lab3")
 OUT = os.path.join(HERE, "..", "presentation.pdf")
+VIDEO = "https://wsbdg-my.sharepoint.com/:v:/g/personal/ozodbek_tursunaliyev_student_wsb_edu_pl/IQCO41AxlZgCRIdf1s5pMS3oAcCqKG-36d6Kmtj485pVi1U?nav=eyJyZWZlcnJhbEluZm8iOnsicmVmZXJyYWxBcHAiOiJPbmVEcml2ZUZvckJ1c2luZXNzIiwicmVmZXJyYWxBcHBQbGF0Zm9ybSI6IldlYiIsInJlZmVycmFsTW9kZSI6InZpZXciLCJyZWZlcnJhbFZpZXciOiJNeUZpbGVzTGlua0NvcHkifX0&e=RUEqqr"
 W, H = 960, 540
 PINK = colors.HexColor("#C8105F"); DARK = colors.HexColor("#1F2937"); GREY = colors.HexColor("#6B7280"); LIGHT = colors.HexColor("#FCE7F0")
 c = canvas.Canvas(OUT, pagesize=(W, H)); c.setTitle("GymBuddy - final presentation"); c.setAuthor("GymBuddy team")
@@ -59,6 +60,8 @@ c.setFont("Helvetica", 24); c.drawString(60, 285, "Log your workouts. Let the se
 c.setFont("Helvetica", 16); c.drawString(60, 200, "Team Project - Mobile Application in the Cloud  |  Akademia WSB")
 c.drawString(60, 175, "Aida Ismayilova (57689)   Ozodbek Tursunaliyev (57264)   Elturan Valizada (58990)")
 c.drawString(60, 150, "Professor: Mateusz Kawulok   |   18 December 2026")
+c.setFont("Helvetica-Bold", 18); c.drawString(60, 90, "Demo video (click): Watch the video  >")
+c.linkURL(VIDEO, (60, 80, 420, 112), relative=0)
 
 slide("Problem and users")
 bullets(["<b>Problem:</b> gym-goers forget what they trained and struggle to find training partners, so progress stalls and motivation drops.",
@@ -131,5 +134,7 @@ table([["What worked", "What was hard", "What next"],
         "Involve all three members in PRs and reviews from day one. Finish the usability test. Build the Partners screen."]], 50, 430, [286, 287, 287], 15)
 
 slide("Thank you")
-bullets(["Repository: github.com/Ozodiy/gymbuddy-app", "Demo video and Lab 3 report: linked at the top of the README", "Questions?"], y=400, size=24)
+bullets(["Repository: github.com/Ozodiy/gymbuddy-app", "Questions?"], y=420, size=24)
+text(50, 300, 860, "<b>Demo video:</b> <link href=\"%s\" color=\"#C8105F\"><u>click here to watch the video</u></link>" % VIDEO.replace("&", "&amp;"), 22)
+text(50, 250, 860, "Link: " + VIDEO.split("?")[0], 11, GREY)
 c.save(); print("wrote", OUT, "slides:", state["n"])
