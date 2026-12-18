@@ -32,7 +32,7 @@ class WorkoutStatusTest {
     }
 
     @Test fun labels_areReadableAndEmptyForUnknownStatus() {
-        assertEquals("Waiting", WorkoutStatus.label(WorkoutStatus.PENDING))
+        assertEquals("Pending", WorkoutStatus.label(WorkoutStatus.PENDING))
         assertEquals("Confirmed", WorkoutStatus.label(WorkoutStatus.CONFIRMED))
         assertEquals("Rejected", WorkoutStatus.label(WorkoutStatus.REJECTED))
         assertEquals("", WorkoutStatus.label(""))
