@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ozodbek.gymbuddy.data.model.Workout
+import com.ozodbek.gymbuddy.domain.WorkoutStatus
 import com.ozodbek.gymbuddy.domain.WorkoutValidator
 
 /** The list of the signed-in user's workouts. It only shows state and forwards user actions. */
@@ -169,9 +170,26 @@ private fun WorkoutRow(workout: Workout, onOpen: () -> Unit, onDelete: () -> Uni
                 if (start != null) {
                     Text(WorkoutValidator.formatDateTime(start), style = MaterialTheme.typography.bodySmall)
                 }
+                StatusLabel(workout)
             }
             TextButton(onClick = onDelete) { Text("Delete") }
         }
+    }
+}
+
+/** R3: the status as a text label (so it does not rely on colour only), plus the reason when rejected. */
+@Composable
+private fun StatusLabel(workout: Workout) {
+    val label = WorkoutStatus.label(workout.status)
+    if (label.isEmpty()) return
+    val color = when (workout.status) {
+        WorkoutStatus.REJECTED -> MaterialTheme.colorScheme.error
+        WorkoutStatus.CONFIRMED -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Text(label, style = MaterialTheme.typography.labelLarge, color = color)
+    if (workout.status == WorkoutStatus.REJECTED && workout.rejectReason.isNotBlank()) {
+        Text(workout.rejectReason, style = MaterialTheme.typography.bodySmall, color = color)
     }
 }
 

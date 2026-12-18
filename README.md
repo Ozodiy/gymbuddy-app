@@ -24,7 +24,8 @@ Everyone writes code; roles say who is accountable for a decision.
 | 1 | Register, log in, log out, auto-login (Firebase Auth) | 1 |
 | 2 | List my workouts (live, only mine) | 1 (Lab 2) |
 | 3 | Add / edit / delete a workout (one form, delete with confirmation) | 1 (Lab 2) |
-| 4 | Weekly stats (Cloud Function) | later (Lab 3) |
+| 4 | Server-side check of every workout (Cloud Function): Pending → Confirmed / Rejected with a reason | 3 (Lab 3) |
+| 4b | Weekly statistics header | 2 (Lab 2) |
 | 5 | Find a training partner / join a session | later |
 
 ## Screens (5)
@@ -36,11 +37,12 @@ Login · Register · Workouts (list) · Workout form (create and edit) · Partne
 | Layer | Choice |
 |---|---|
 | App framework | Kotlin + Jetpack Compose (Material 3), Navigation Compose |
-| Backend | Firebase (free Spark plan) |
+| Backend | Firebase (free Spark plan): cloud project + local Emulator Suite (Auth, Firestore, Functions) |
+| Server-side logic | Cloud Functions 2nd gen, TypeScript (`functions/`), run locally in the emulator |
 | Database | Cloud Firestore, with live snapshot listeners |
 | Auth | Firebase Authentication (email and password) |
 | Server-side access control | Firestore Security Rules (`firestore.rules`) |
-| Test tools | JUnit (unit tests), Firebase Emulator Suite + `@firebase/rules-unit-testing` (rules tests) |
+| Test tools | JUnit + coroutines-test (app), `node:test` (function logic), Firebase Emulator Suite + `@firebase/rules-unit-testing` (rules tests), GitHub Actions (CI) |
 | Build | Gradle (version catalog), Android Studio |
 
 ## Data model (Cloud Firestore)
@@ -59,6 +61,8 @@ Two collections: the main `workouts` collection that users create, edit and dele
 | startAt | timestamp | user |
 | endAt | timestamp, after `startAt` | user |
 | notes | string, up to 200 characters | user |
+| status | string: `pending`, `confirmed`, `rejected`, `cancelled` | app sets `pending` only; the Cloud Function sets `confirmed` / `rejected` |
+| rejectReason | string, optional | server (Cloud Function), only when `rejected` |
 | createdAt | timestamp | server (`serverTimestamp()`) |
 | updatedAt | timestamp | server (`serverTimestamp()`) |
 
@@ -126,27 +130,77 @@ gymbuddy-app/
 
 Details: [docs/TOOLS.md](docs/TOOLS.md). Planning documents: [docs/planning](docs/planning).
 
+## Server-side business rule (Lab 3)
+
+Every new or edited workout is `pending` until the Cloud Function `checkWorkoutRules` ([functions/src/index.ts](functions/src/index.ts), pure logic in [decide.ts](functions/src/decide.ts)) decides, a few seconds later, and the live list shows the result without a refresh.
+
+| Rule (needs the user's other workouts) | Result |
+|---|---|
+| Same title (ignoring case and spaces) already exists on a workout starting less than 24 h before or after | `rejected`: *You already have a workout called "…" within 24 hours of this one.* |
+| 5 workouts already start on the same UTC day | `rejected`: *Daily limit reached: at most 5 workouts per day.* |
+| otherwise | `confirmed` |
+
+- **Boundaries:** exactly 24 h apart is allowed; the 5th workout of a day is confirmed, the 6th is rejected.
+- **No loop:** the function returns unless `status == "pending"`, so its own update does not trigger another decision.
+- **Deterministic:** the decision runs in a transaction. When two pending workouts conflict, the earlier `createdAt` wins (document id as tie-breaker); a confirmed workout always wins.
+- **Logged:** one `workout decision` log line per decision, with the record id (Emulator UI → Logs).
+- **The client cannot decide:** `firestore.rules` accept only `pending` on create, allow `pending`/`cancelled` or "keep the status" on update, and force `pending` when `title` or `startAt` changes. The app never sends `confirmed` or `rejected`.
+
 ## How to run
 
-The Firebase project **`gymbuddy-ozodiy`** (free Spark plan) is already set up: the Android app is registered, `app/google-services.json` is in the repository, Email/Password sign-in is enabled, Cloud Firestore runs in the EU (`eur3`), the rules from `firestore.rules` are deployed, and the reference collection `workoutTypes` has four records (`strength`, `cardio`, `mobility`, `hiit`, each with `name` as a string and `sortOrder` as a number).
+You need: Node.js 22 or 24, JDK 21+ (Android Studio's `jbr` is fine), `npm i -g firebase-tools`, Android Studio with an emulator image. **No paid plan and no cloud account are needed**: the whole backend runs in the Firebase Emulator Suite. Run everything from the repository root.
 
-1. Open the project in Android Studio (latest stable) and let Gradle sync.
-2. Run on an emulator with Google Play services.
-3. Register two accounts and check that each one sees only its own workouts.
-
-Team members need access to the Firebase project to use the console: Project settings → Users and permissions → add them as Editor (Aida, Elturan and the instructor).
-
-### Set up your own Firebase project instead
-
-1. In the [Firebase console](https://console.firebase.google.com) create a project (free Spark plan), register an Android app with package `com.ozodbek.gymbuddy`, and replace `app/google-services.json`.
-2. Authentication → Sign-in method → enable Email/Password (or `firebase deploy --only auth`).
-3. Create the database in an **EU** region (for example `eur3`): `firebase firestore:databases:create "(default)" --location eur3`.
-4. Deploy the rules: `firebase deploy --only firestore`.
-5. Create the collection `workoutTypes` with at least 3 documents, each with `name` (string) and `sortOrder` (**number**).
-
-### Run the rules tests
+**1. Install and build the server code (once)**
 
 ```
-cd rules-tests && npm install
-cd .. && firebase emulators:exec --only firestore --project gymbuddy-rules-test "npm --prefix rules-tests test"
+npm --prefix functions install
+npm --prefix functions run build
 ```
+
+**2. Start the backend (terminal 1)** with the seed data from `emulator-data/` (4 workout types and 2 test users):
+
+```
+firebase emulators:start --project gymbuddy-ozodiy --import=./emulator-data
+```
+
+Emulator UI: http://127.0.0.1:4000 (Firestore data, Auth users, Functions logs).
+Seed accounts: `tester1@gymbuddy-test.com` and `tester2@gymbuddy-test.com`, password `Test1234!`.
+After editing `functions/src`, run `npm --prefix functions run build` again (or keep `npm --prefix functions run build:watch` running); the emulator reloads the function by itself.
+
+**3. Run the app (debug build = local backend)**
+
+Open the project in Android Studio and run the `debug` variant on an emulator (the emulator reaches the PC at `10.0.2.2`), or:
+
+```
+./gradlew installDebug
+```
+
+- Physical phone on the same Wi-Fi: `./gradlew installDebug -PemulatorHost=<PC LAN IP>` (allow ports 9099 and 8080 in the firewall).
+- Debug build against the **cloud** project instead: `./gradlew installDebug -PuseCloud=true`.
+- **Release builds always use the cloud project** (`USE_EMULATORS=false` in `app/build.gradle.kts`). Cloud Functions need the paid Blaze plan, so in the cloud project the function is not deployed and new workouts stay `pending`; the server-side rule is demonstrated on the emulators.
+
+**4. Try it:** log in as tester1, add "Push day" (it shows *Pending*, then *Confirmed*), add "push day" again (it becomes *Rejected* with the reason), log in as tester2 and add the same title (confirmed: the rule is per user).
+
+**5. Run the tests**
+
+```
+./gradlew testDebugUnitTest                                   # app unit tests (JUnit, no device or backend)
+npm --prefix functions test                                   # business-rule unit tests
+firebase emulators:exec --only firestore --project gymbuddy-rules-test "npm --prefix rules-tests test"   # security rules, scenarios 1-11
+npm --prefix functions run e2e                                # Cloud Function against the running emulators (step 2 running)
+```
+
+(Install the rules-test dependencies once with `npm --prefix rules-tests install`.)
+
+To recreate the seed data: start the emulators without `--import`, run `npm --prefix functions run seed`, then `firebase emulators:export ./emulator-data --project gymbuddy-ozodiy --force`.
+
+### Cloud project and setting up your own
+
+The cloud project **`gymbuddy-ozodiy`** (Spark plan, Firestore in `eur3`) is used by release builds: the app is registered, `app/google-services.json` is in the repository, Email/Password sign-in is enabled, `workoutTypes` has four records, and the rules and indexes from the repository are published with `firebase deploy --only firestore` (redeploy after changing `firestore.rules`). To use your own project: create it in the Firebase console, register the Android package `com.ozodbek.gymbuddy`, replace `app/google-services.json`, enable Email/Password, create Firestore in an EU region, change `.firebaserc`, and run `firebase deploy --only firestore`. Team members need access (Project settings → Users and permissions → Editor).
+
+## Known limitations
+
+- The Cloud Function runs only in the local emulator (deploying functions needs the Blaze plan). Workouts created by a release build stay `pending`.
+- Workouts created before Lab 3 have no status and show no status label until they are edited.
+- Date and time are typed as text (`yyyy-MM-dd HH:mm`); the daily limit counts UTC days.
+- The Partners screen is not built yet.

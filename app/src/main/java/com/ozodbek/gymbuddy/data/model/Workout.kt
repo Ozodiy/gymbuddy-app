@@ -16,6 +16,8 @@ data class Workout(
     val startAt: Date? = null,
     val endAt: Date? = null,
     val notes: String = "",
+    val status: String = "", // pending -> confirmed / rejected: decided by the server (Cloud Function)
+    val rejectReason: String = "", // readable reason, set by the server when status is rejected
     val createdAt: Date? = null, // FieldValue.serverTimestamp()
     val updatedAt: Date? = null // FieldValue.serverTimestamp()
 )
