@@ -14,8 +14,10 @@ service cloud.firestore {
     // Server-side validation. The app validator (WorkoutValidator.kt) enforces the same
     // title, notes and end-after-start rules before anything is sent.
     function validWorkout(d) {
-      return d.keys().hasAll(['ownerId', 'title', 'typeId', 'typeName', 'startAt', 'endAt', 'notes', 'createdAt', 'updatedAt'])
-        && d.keys().hasOnly(['ownerId', 'title', 'typeId', 'typeName', 'startAt', 'endAt', 'notes', 'createdAt', 'updatedAt'])
+      return d.keys().hasAll(['ownerId', 'title', 'typeId', 'typeName', 'startAt', 'endAt', 'notes', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'title', 'typeId', 'typeName', 'startAt', 'endAt', 'notes', 'status', 'rejectReason', 'createdAt', 'updatedAt'])
+        && d.status in ['pending', 'confirmed', 'rejected', 'cancelled']
+        && (!('rejectReason' in d) || (d.rejectReason is string && d.rejectReason.size() <= 200))
         && d.ownerId is string
         && d.title is string && d.title.size() > 0 && d.title.size() <= 60
         && d.typeId is string && d.typeId.size() > 0
@@ -27,12 +29,23 @@ service cloud.firestore {
         && d.updatedAt is timestamp;
     }
 
+    // The client may keep the status or set it back to pending (or cancelled). It can never set
+    // confirmed or rejected: only the Cloud Function (Admin SDK, not subject to these rules) does.
+    // The business rule depends on title and startAt, so when one of them changes the status must be pending.
+    function validStatusChange(old, next) {
+      return (next.status == old.get('status', '') || next.status in ['pending', 'cancelled'])
+        && (!next.diff(old).affectedKeys().hasAny(['title', 'startAt']) || next.status == 'pending')
+        && next.get('rejectReason', null) == old.get('rejectReason', null);
+    }
+
     // Main collection: only the owner can read, change or delete a workout.
     match /workouts/{workoutId} {
       allow read, delete: if isOwner(resource.data);
 
       allow create: if isOwner(request.resource.data)
         && validWorkout(request.resource.data)
+        && request.resource.data.status == 'pending'          // only the server (Cloud Function) decides
+        && !('rejectReason' in request.resource.data)
         && request.resource.data.createdAt == request.time   // server time
         && request.resource.data.updatedAt == request.time;
 
@@ -40,6 +53,7 @@ service cloud.firestore {
         && request.resource.data.ownerId == resource.data.ownerId        // owner cannot change
         && request.resource.data.createdAt == resource.data.createdAt    // created time cannot change
         && validWorkout(request.resource.data)
+        && validStatusChange(resource.data, request.resource.data)
         && request.resource.data.updatedAt == request.time;
     }
 
