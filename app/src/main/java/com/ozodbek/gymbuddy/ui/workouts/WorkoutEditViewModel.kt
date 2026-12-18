@@ -3,10 +3,12 @@ package com.ozodbek.gymbuddy.ui.workouts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ozodbek.gymbuddy.data.WorkoutRepository
+import com.ozodbek.gymbuddy.data.model.Workout
 import com.ozodbek.gymbuddy.data.model.WorkoutInput
 import com.ozodbek.gymbuddy.data.model.WorkoutType
 import com.ozodbek.gymbuddy.domain.WorkoutForm
 import com.ozodbek.gymbuddy.domain.WorkoutFormErrors
+import com.ozodbek.gymbuddy.domain.WorkoutStatus
 import com.ozodbek.gymbuddy.domain.WorkoutValidator
 import java.util.Date
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,8 +32,13 @@ data class WorkoutEditUiState(
 /** State holder for the one form that creates (workoutId == null) or edits a workout. */
 class WorkoutEditViewModel(
     private val repository: WorkoutRepository,
-    private val workoutId: String?
+    private val workoutId: String?,
+    /** Injected clock, so the default start time does not depend on today's date in tests. */
+    private val now: () -> Date = { Date() }
 ) : ViewModel() {
+
+    /** The workout as loaded in edit mode; used to decide whether the status goes back to pending. */
+    private var existing: Workout? = null
 
     private val _uiState = MutableStateFlow(WorkoutEditUiState())
     val uiState: StateFlow<WorkoutEditUiState> = _uiState.asStateFlow()
@@ -56,16 +63,17 @@ class WorkoutEditViewModel(
             }
 
             if (workoutId == null) {
-                val now = Date()
+                val current = now()
                 val form = WorkoutForm(
                     typeId = types.first().id,
-                    start = WorkoutValidator.formatDateTime(now),
-                    end = WorkoutValidator.formatDateTime(Date(now.time + ONE_HOUR_MS))
+                    start = WorkoutValidator.formatDateTime(current),
+                    end = WorkoutValidator.formatDateTime(Date(current.time + ONE_HOUR_MS))
                 )
                 _uiState.update { it.copy(isLoading = false, types = types, form = form) }
             } else {
                 repository.getWorkout(workoutId).fold(
                     onSuccess = { w ->
+                        existing = w
                         val form = WorkoutForm(
                             title = w.title,
                             typeId = w.typeId,
@@ -118,7 +126,14 @@ class WorkoutEditViewModel(
             typeName = type.name,
             startAt = start,
             endAt = end,
-            notes = state.form.notes.trim()
+            notes = state.form.notes.trim(),
+            status = WorkoutStatus.statusForSave(
+                existingStatus = existing?.status,
+                oldTitle = existing?.title.orEmpty(),
+                oldStart = existing?.startAt,
+                newTitle = state.form.title,
+                newStart = start
+            )
         )
         _uiState.update { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {

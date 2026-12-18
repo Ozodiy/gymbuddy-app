@@ -31,7 +31,9 @@ object WorkoutStats {
 
         val thisWeek = workouts.filter { w ->
             val start = w.startAt?.time
-            start != null && start >= from && start < until
+            // a workout the server rejected (or the user cancelled) was not trained
+            start != null && start >= from && start < until &&
+                w.status != WorkoutStatus.REJECTED && w.status != WorkoutStatus.CANCELLED
         }
         val minutes = thisWeek.sumOf { w ->
             val start = w.startAt

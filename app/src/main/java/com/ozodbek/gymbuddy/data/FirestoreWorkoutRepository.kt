@@ -60,6 +60,7 @@ class FirestoreWorkoutRepository(
             "startAt" to Timestamp(input.startAt),
             "endAt" to Timestamp(input.endAt),
             "notes" to input.notes,
+            "status" to input.status,
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )
@@ -75,6 +76,7 @@ class FirestoreWorkoutRepository(
             "startAt" to Timestamp(input.startAt),
             "endAt" to Timestamp(input.endAt),
             "notes" to input.notes,
+            "status" to input.status,
             "updatedAt" to FieldValue.serverTimestamp()
         )
         workouts.document(id).update(changes).await()

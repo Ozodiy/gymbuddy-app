@@ -21,7 +21,18 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Local backend by default. 10.0.2.2 is the PC as seen from the Android emulator.
+            //   physical phone:  ./gradlew installDebug -PemulatorHost=<PC LAN IP>
+            //   debug vs. cloud: ./gradlew installDebug -PuseCloud=true
+            val useEmulators = !project.hasProperty("useCloud")
+            val emulatorHost = providers.gradleProperty("emulatorHost").getOrElse("10.0.2.2")
+            buildConfigField("boolean", "USE_EMULATORS", useEmulators.toString())
+            buildConfigField("String", "EMULATOR_HOST", "\"$emulatorHost\"")
+        }
         release {
+            buildConfigField("boolean", "USE_EMULATORS", "false")
+            buildConfigField("String", "EMULATOR_HOST", "\"\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -35,6 +46,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
@@ -61,4 +73,5 @@ dependencies {
     implementation(libs.kotlinx.coroutines.play.services)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
