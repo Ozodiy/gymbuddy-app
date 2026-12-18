@@ -148,7 +148,7 @@ Every new or edited workout is `pending` until the Cloud Function `checkWorkoutR
 
 ## How to run
 
-You need: Node.js 22 or 24, JDK 21+ (Android Studio's `jbr` is fine), `npm i -g firebase-tools`, Android Studio with an emulator image. **No paid plan and no cloud account are needed**: the whole backend runs in the Firebase Emulator Suite. Run everything from the repository root.
+You need: Node.js 22 or 24, JDK 25 for the Firebase emulators (current firebase-tools refuses older Java; the Android build itself runs on Android Studio's JDK 21), `npm i -g firebase-tools`, Android Studio with an emulator image. **No paid plan and no cloud account are needed**: the whole backend runs in the Firebase Emulator Suite. Run everything from the repository root.
 
 **1. Install and build the server code (once)**
 
