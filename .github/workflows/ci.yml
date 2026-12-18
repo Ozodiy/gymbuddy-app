@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  app-unit-tests:
+    name: App unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew testDebugUnitTest --console=plain
+      - name: Upload the test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-test-report
+          path: app/build/reports/tests/
+
+  functions:
+    name: Server code (functions) build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: functions/package-lock.json }
+      - run: npm --prefix functions ci
+      - run: npm --prefix functions test
+      - name: Upload the build output on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: functions-output
+          path: functions/lib/
+
+  rules-tests:
+    name: Security rules scenarios 1-11
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: rules-tests/package-lock.json }
+      - run: npm --prefix rules-tests ci
+      - run: npm install -g firebase-tools
+      - run: firebase emulators:exec --only firestore --project gymbuddy-rules-test "npm --prefix rules-tests test"
